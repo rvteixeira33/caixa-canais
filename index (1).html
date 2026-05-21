@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Caixa dos Canais</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0b0a09; color: #e7e5e4; font-family: system-ui, -apple-system, sans-serif; }
+  input, select { font-family: inherit; }
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const CANAIS = ["Historias Ocultas Latinas", "Las Casas del Poder"];
+const CANAIS_SHORT = { "Historias Ocultas Latinas": "Historias Ocultas", "Las Casas del Poder": "Las Casas del Poder", "Geral": "Geral" };
+
+function fmt(val) {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val);
+}
+function monthLabel(m) {
+  if (!m) return "";
+  const [y, mo] = m.split("-");
+  const months = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+  return `${months[parseInt(mo) - 1]}/${y}`;
+}
+
+const S = {
+  app: { minHeight: "100vh", background: "#0b0a09", color: "#e7e5e4", padding: "28px 20px" },
+  wrap: { maxWidth: 860, margin: "0 auto" },
+  header: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 28 },
+  h1: { margin: 0, fontSize: 22, fontWeight: 700, color: "#fafaf9", letterSpacing: "-0.03em" },
+  subtitle: { margin: "4px 0 0", fontSize: 13, color: "#57534e" },
+  btnPrimary: { padding: "10px 22px", background: "#d97706", border: "none", borderRadius: 8, color: "#0b0a09", fontWeight: 700, cursor: "pointer", fontSize: 14 },
+  card: { background: "#161412", border: "1px solid #27241f", borderRadius: 10, padding: "16px 18px" },
+  label: { margin: "0 0 6px", fontSize: 11, color: "#57534e", textTransform: "uppercase", letterSpacing: "0.08em" },
+  grid4: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 12 },
+  grid2: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10, marginBottom: 24 },
+  txRow: { display: "flex", alignItems: "center", background: "#161412", border: "1px solid #27241f", borderRadius: 8, padding: "11px 14px", gap: 12 },
+  tag: { padding: "2px 8px", borderRadius: 4, fontSize: 11, fontWeight: 600 },
+  overlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 },
+  modal: { background: "#1c1917", border: "1px solid #292524", borderRadius: 14, padding: 28, width: "100%", maxWidth: 460 },
+  mLabel: { display: "block", fontSize: 11, color: "#57534e", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.08em" },
+  mInput: { width: "100%", padding: "10px 12px", background: "#0b0a09", border: "1px solid #3a3330", borderRadius: 8, color: "#e7e5e4", fontSize: 14 },
+  mSelect: { width: "100%", padding: "10px 12px", background: "#0b0a09", border: "1px solid #3a3330", borderRadius: 8, color: "#e7e5e4", fontSize: 14, cursor: "pointer" },
+  filterSelect: { padding: "7px 12px", background: "#161412", border: "1px solid #27241f", borderRadius: 7, color: "#a8a29e", fontSize: 13, cursor: "pointer" },
+  btnCancel: { flex: 1, padding: "10px 0", background: "transparent", border: "1px solid #3a3330", borderRadius: 8, color: "#78716c", cursor: "pointer", fontSize: 14 },
+  btnSave: { flex: 2, padding: "10px 0", background: "#d97706", border: "none", borderRadius: 8, color: "#0b0a09", fontWeight: 700, cursor: "pointer", fontSize: 14 },
+  btnDelete: { padding: "4px 9px", background: "transparent", border: "1px solid #2e2a25", borderRadius: 6, color: "#44403c", cursor: "pointer", fontSize: 12, flexShrink: 0 },
+};
+
+function App() {
+  const [txs, setTxs] = useState([]);
+  const [showForm, setShowForm] = useState(false);
+  const [filterTipo, setFilterTipo] = useState("all");
+  const [filterCanal, setFilterCanal] = useState("all");
+  const [filterMonth, setFilterMonth] = useState("all");
+  const [form, setForm] = useState({ tipo: "receita", canal: CANAIS[0], descricao: "", valor: "", data: new Date().toISOString().split("T")[0] });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("caixa_canais_v1");
+      if (saved) setTxs(JSON.parse(saved));
+    } catch {}
+  }, []);
+
+  function persist(data) {
+    try { localStorage.setItem("caixa_canais_v1", JSON.stringify(data)); } catch {}
+  }
+
+  function handleAdd() {
+    if (!form.descricao.trim() || !form.valor || parseFloat(form.valor) <= 0) return;
+    setSaving(true);
+    const tx = { ...form, id: Date.now(), valor: parseFloat(form.valor) };
+    const updated = [tx, ...txs];
+    setTxs(updated);
+    persist(updated);
+    setSaving(false);
+    setShowForm(false);
+    setForm({ tipo: "receita", canal: CANAIS[0], descricao: "", valor: "", data: new Date().toISOString().split("T")[0] });
+  }
+
+  function handleDelete(id) {
+    if (!confirm("Remover este lançamento?")) return;
+    const updated = txs.filter(t => t.id !== id);
+    setTxs(updated);
+    persist(updated);
+  }
+
+  const totalR = txs.filter(t => t.tipo === "receita").reduce((s, t) => s + t.valor, 0);
+  const totalI = txs.filter(t => t.tipo === "investimento").reduce((s, t) => s + t.valor, 0);
+  const saldo = totalR - totalI;
+  const roi = totalI > 0 ? ((saldo / totalI) * 100).toFixed(0) : null;
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  const mesR = txs.filter(t => t.tipo === "receita" && t.data.startsWith(thisMonth)).reduce((s, t) => s + t.valor, 0);
+  const mesI = txs.filter(t => t.tipo === "investimento" && t.data.startsWith(thisMonth)).reduce((s, t) => s + t.valor, 0);
+
+  const canalStats = CANAIS.map(c => ({
+    name: c,
+    receitas: txs.filter(t => t.canal === c && t.tipo === "receita").reduce((s, t) => s + t.valor, 0),
+    investimentos: txs.filter(t => t.canal === c && t.tipo === "investimento").reduce((s, t) => s + t.valor, 0),
+  }));
+
+  const months = [...new Set(txs.map(t => t.data.slice(0, 7)))].sort().reverse();
+
+  let visible = txs;
+  if (filterTipo !== "all") visible = visible.filter(t => t.tipo === filterTipo);
+  if (filterCanal !== "all") visible = visible.filter(t => t.canal === filterCanal);
+  if (filterMonth !== "all") visible = visible.filter(t => t.data.startsWith(filterMonth));
+
+  return (
+    <div style={S.app}>
+      {showForm && (
+        <div style={S.overlay} onClick={() => setShowForm(false)}>
+          <div style={S.modal} onClick={e => e.stopPropagation()}>
+            <h2 style={{ margin: "0 0 20px", fontSize: 17, fontWeight: 700, color: "#fafaf9" }}>Novo Lançamento</h2>
+            <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
+              {["receita", "investimento"].map(t => (
+                <button key={t} onClick={() => setForm(f => ({ ...f, tipo: t }))} style={{ flex: 1, padding: "9px 0", borderRadius: 8, border: "1px solid", cursor: "pointer", fontSize: 13, fontWeight: 600, borderColor: form.tipo === t ? (t === "receita" ? "#b45309" : "#991b1b") : "#3a3330", background: form.tipo === t ? (t === "receita" ? "#1c1508" : "#1c0a0a") : "transparent", color: form.tipo === t ? (t === "receita" ? "#fbbf24" : "#f87171") : "#57534e" }}>
+                  {t === "receita" ? "▲ Receita" : "▼ Investimento"}
+                </button>
+              ))}
+            </div>
+            <label style={S.mLabel}>Canal</label>
+            <select value={form.canal} onChange={e => setForm(f => ({ ...f, canal: e.target.value }))} style={{ ...S.mSelect, marginBottom: 14 }}>
+              {CANAIS.map(c => <option key={c} value={c}>{c}</option>)}
+              <option value="Geral">Geral (ambos os canais)</option>
+            </select>
+            <label style={S.mLabel}>Descrição</label>
+            <input value={form.descricao} onChange={e => setForm(f => ({ ...f, descricao: e.target.value }))} placeholder="ex: AdSense Maio, Subscription Reaper..." style={{ ...S.mInput, marginBottom: 14 }} />
+            <div style={{ display: "flex", gap: 12, marginBottom: 22 }}>
+              <div style={{ flex: 1 }}>
+                <label style={S.mLabel}>Valor (R$)</label>
+                <input type="number" min="0" step="0.01" value={form.valor} onChange={e => setForm(f => ({ ...f, valor: e.target.value }))} placeholder="0,00" style={S.mInput} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label style={S.mLabel}>Data</label>
+                <input type="date" value={form.data} onChange={e => setForm(f => ({ ...f, data: e.target.value }))} style={S.mInput} />
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button onClick={() => setShowForm(false)} style={S.btnCancel}>Cancelar</button>
+              <button onClick={handleAdd} disabled={saving} style={{ ...S.btnSave, opacity: saving ? 0.7 : 1 }}>Salvar</button>
+            </div>
+          </div>
+        </div>
+      )}
+      <div style={S.wrap}>
+        <div style={S.header}>
+          <div>
+            <h1 style={S.h1}>Caixa dos Canais</h1>
+            <p style={S.subtitle}>Gestão financeira · conteúdo dark</p>
+          </div>
+          <button style={S.btnPrimary} onClick={() => setShowForm(true)}>+ Novo</button>
+        </div>
+        <div style={S.grid4}>
+          {[
+            { label: "Receita total", value: fmt(totalR), color: "#fbbf24" },
+            { label: "Investimentos", value: fmt(totalI), color: "#f87171" },
+            { label: "Saldo líquido", value: fmt(saldo), color: saldo >= 0 ? "#4ade80" : "#f87171" },
+            { label: monthLabel(thisMonth), value: fmt(mesR - mesI), color: (mesR - mesI) >= 0 ? "#a3e635" : "#fb923c", sublabel: `R ${fmt(mesR)} · I ${fmt(mesI)}` },
+          ].map((c, i) => (
+            <div key={i} style={S.card}>
+              <p style={S.label}>{c.label}</p>
+              <p style={{ margin: c.sublabel ? "0 0 4px" : 0, fontSize: 20, fontWeight: 700, color: c.color, letterSpacing: "-0.02em" }}>{c.value}</p>
+              {c.sublabel && <p style={{ margin: 0, fontSize: 11, color: "#44403c" }}>{c.sublabel}</p>}
+            </div>
+          ))}
+        </div>
+        <div style={S.grid2}>
+          {canalStats.map(c => {
+            const pct = c.receitas > 0 ? Math.round((c.investimentos / c.receitas) * 100) : 0;
+            const saldoC = c.receitas - c.investimentos;
+            return (
+              <div key={c.name} style={{ ...S.card, display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "#d6d3d1" }}>{CANAIS_SHORT[c.name]}</span>
+                  <span style={{ ...S.tag, background: saldoC >= 0 ? "#14291a" : "#291414", color: saldoC >= 0 ? "#4ade80" : "#f87171" }}>{saldoC >= 0 ? "+" : ""}{fmt(saldoC)}</span>
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <div style={{ flex: 1 }}>
+                    <p style={{ ...S.label, margin: "0 0 3px" }}>Receitas</p>
+                    <p style={{ margin: 0, fontSize: 15, fontWeight: 600, color: "#fbbf24" }}>{fmt(c.receitas)}</p>
+                  </div>
+                  {c.receitas > 0 && (
+                    <div style={{ flex: 1 }}>
+                      <p style={{ ...S.label, margin: "0 0 3px" }}>% custo/rec</p>
+                      <p style={{ margin: 0, fontSize: 15, fontWeight: 600, color: pct > 60 ? "#fb923c" : "#a3e635" }}>{pct}%</p>
+                    </div>
+                  )}
+                </div>
+                {c.receitas > 0 && (
+                  <div style={{ height: 3, background: "#27241f", borderRadius: 99, overflow: "hidden" }}>
+                    <div style={{ height: "100%", width: `${Math.min(pct, 100)}%`, background: pct > 60 ? "#fb923c" : "#fbbf24", borderRadius: 99 }} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
+          <select value={filterTipo} onChange={e => setFilterTipo(e.target.value)} style={S.filterSelect}>
+            <option value="all">Todos os tipos</option>
+            <option value="receita">Receitas</option>
+            <option value="investimento">Investimentos</option>
+          </select>
+          <select value={filterCanal} onChange={e => setFilterCanal(e.target.value)} style={S.filterSelect}>
+            <option value="all">Todos os canais</option>
+            {CANAIS.map(c => <option key={c} value={c}>{c}</option>)}
+            <option value="Geral">Geral</option>
+          </select>
+          {months.length > 0 && (
+            <select value={filterMonth} onChange={e => setFilterMonth(e.target.value)} style={S.filterSelect}>
+              <option value="all">Todos os meses</option>
+              {months.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
+            </select>
+          )}
+          <span style={{ marginLeft: "auto", fontSize: 12, color: "#44403c" }}>
+            {visible.length} lançamento{visible.length !== 1 ? "s" : ""}
+            {roi && filterTipo === "all" && filterCanal === "all" && filterMonth === "all" && ` · ROI ${roi}%`}
+          </span>
+        </div>
+        {visible.length === 0 ? (
+          <div style={{ textAlign: "center", padding: "52px 0", color: "#44403c" }}>
+            <div style={{ fontSize: 28, marginBottom: 10 }}>📒</div>
+            <p style={{ margin: "0 0 6px", fontSize: 14 }}>{txs.length === 0 ? "Nenhum lançamento ainda." : "Nenhum resultado."}</p>
+            {txs.length === 0 && <p style={{ margin: 0, fontSize: 13, color: "#3a3330" }}>Clique em + Novo para começar.</p>}
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+            {visible.map(tx => (
+              <div key={tx.id} style={S.txRow}>
+                <div style={{ width: 32, height: 32, borderRadius: 7, background: tx.tipo === "receita" ? "#1a1505" : "#1a0505", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 13, color: tx.tipo === "receita" ? "#fbbf24" : "#f87171" }}>
+                  {tx.tipo === "receita" ? "▲" : "▼"}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ margin: 0, fontSize: 14, fontWeight: 500, color: "#e7e5e4", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tx.descricao}</p>
+                  <p style={{ margin: "2px 0 0", fontSize: 11, color: "#44403c" }}>
+                    <span style={{ color: "#57534e" }}>{CANAIS_SHORT[tx.canal] || tx.canal}</span>{" · "}{tx.data.split("-").reverse().join("/")}
+                  </p>
+                </div>
+                <span style={{ fontSize: 15, fontWeight: 700, color: tx.tipo === "receita" ? "#fbbf24" : "#f87171", flexShrink: 0, marginRight: 6 }}>
+                  {tx.tipo === "receita" ? "+" : "−"}{fmt(tx.valor)}
+                </span>
+                <button onClick={() => handleDelete(tx.id)} style={S.btnDelete}>✕</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
